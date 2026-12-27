@@ -6,64 +6,110 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{font-family:system-ui,-apple-system;background:#121212;color:#fff;margin:0;padding:18px 16px 110px}
 h1{font-size:24px;margin:0 0 16px}
-.search{width:100%;padding:13px 16px;border:0;border-radius:24px;background:#2a2a2a;color:#fff;font-size:15px;margin-bottom:18px;outline:none}
-.chips{display:flex;gap:8px;margin-bottom:20px}
+.search{width:100%;padding:14px 16px;border:0;border-radius:24px;background:#2a2a2a;color:#fff;font-size:16px;outline:none}
+.chips{display:flex;gap:8px;margin:14px 0 18px}
 .chip{padding:8px 18px;border:0;border-radius:20px;background:#2a2a2a;color:#fff;font-size:14px;font-weight:600}
 .chip.on{background:#1db954;color:#000}
 .group{font-size:19px;font-weight:800;margin:20px 2px 12px}
 .row{display:flex;align-items:center;gap:12px;padding:8px 4px;border-radius:10px}
-.row:active{background:#232323}
 .cover{width:52px;height:52px;flex:0 0 52px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:24px;background:linear-gradient(135deg,#450af5,#c4efd9)}
 .meta{flex:1;min-width:0}.title{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sub{color:#b3b3b3;font-size:13px;margin-top:2px}
 .play{width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:#1db954;color:#000;font-size:16px}
-.del{width:34px;height:34px;flex:0 0 34px;border:0;border-radius:50%;background:none;color:#b3b3b3;font-size:15px}
+.icon{width:36px;height:36px;flex:0 0 36px;border:0;border-radius:50%;background:none;font-size:16px}
 .empty{text-align:center;color:#b3b3b3;padding:60px 0}
-.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,.92);display:flex;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.loading{text-align:center;color:#1db954;padding:40px 0;font-size:16px}
+.card{background:#1c1c1c;border-radius:16px;padding:16px;margin-bottom:12px}
+.big{width:100%;padding:14px;border:0;border-radius:24px;background:#1db954;color:#000;font-size:16px;font-weight:800;margin-top:12px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(0,0,0,.94);display:flex;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
 .nav button{flex:1;background:none;border:0;color:#b3b3b3;font-size:12px}
 .nav button.on{color:#fff}.nav span{display:block;font-size:21px;margin-bottom:2px}
 </style></head><body>
-<h1>مساء الخير 🎶</h1>
-<input class="search" id="q" placeholder="🔍 دور في مكتبتك">
-<div class="chips"><button class="chip on" id="tf">المفضلة</button><button class="chip" id="tp">البلاي ليست</button></div>
-<div id="list"></div>
+<h1 id="head">مساء الخير 🎶</h1>
+<input class="search" id="q" placeholder="🔍 اكتب أغنية أو فنان أو كلمات...">
+<div class="chips" id="chips">
+<button class="chip on" data-m="fav">المفضلة</button>
+<button class="chip" data-m="pl">البلاي ليست</button>
+</div>
+<div id="list"><div class="loading">بيحمّل مكتبتك...</div></div>
 <div class="nav">
-<button class="on"><span>🏠</span>الرئيسية</button>
-<button onclick="document.getElementById('q').focus()"><span>🔍</span>بحث</button>
-<button onclick="mode='fav';render()"><span>❤️</span>مكتبتك</button>
+<button class="on" id="nh"><span>🏠</span>الرئيسية</button>
+<button id="ns"><span>🔍</span>بحث</button>
+<button id="nl"><span>❤️</span>مكتبتك</button>
 </div>
 <script>
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();
-let lib={favorites:[],playlists:{}};
-try{lib=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch(e){}
-let mode='fav';
-const send=o=>tg.sendData(JSON.stringify(o));
-function render(){
- document.getElementById('tf').className='chip'+(mode=='fav'?' on':'');
- document.getElementById('tp').className='chip'+(mode=='pl'?' on':'');
- const q=document.getElementById('q').value.trim();
- const el=document.getElementById('list');el.innerHTML='';
+const API='https://hambola-api.tamread.workers.dev';
+let lib={favorites:[],playlists:{}},mode='fav';
+const el=document.getElementById('list');
+async function act(body){
+ const r=await fetch(API+'/api/action',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ const{id}=await r.json();
+ for(let i=0;i<60;i++){await new Promise(s=>setTimeout(s,1500));
+  const res=await(await fetch(API+'/api/result?id='+id)).json();
+  if(!res.pending)return res;}
+ return{error:'خد وقت طويل، جرب تاني'};
+}
+async function loadLib(){lib=await(await fetch(API+'/api/library')).json();renderLib();}
+function row(title,sub,onPlay,extra){
+ const r=document.createElement('div');r.className='row';
+ r.innerHTML='<div class="cover">🎵</div>';
+ const m=document.createElement('div');m.className='meta';
+ m.innerHTML='<div class="title"></div><div class="sub"></div>';
+ m.querySelector('.title').textContent=title;m.querySelector('.sub').textContent=sub||'حمبولة ميوزك';
+ r.appendChild(m);
+ if(extra)r.appendChild(extra);
+ const p=document.createElement('button');p.className='play';p.textContent='▶';p.onclick=onPlay;
+ r.appendChild(p);return r;
+}
+function renderLib(){
+ document.querySelectorAll('.chip').forEach(c=>c.className='chip'+(c.dataset.m==mode?' on':''));
+ el.innerHTML='';
  const groups=mode=='fav'?[['أغانيك المفضلة',lib.favorites]]:Object.entries(lib.playlists);
  let any=false;
  for(const[name,items]of groups){
-  const shown=items.map((it,i)=>[it,i]).filter(([it])=>!q||it.title.includes(q));
-  if(shown.length){const h=document.createElement('div');h.className='group';h.textContent=name;el.appendChild(h);}
-  for(const[it,i]of shown){any=true;
-   const r=document.createElement('div');r.className='row';
-   r.innerHTML='<div class="cover">🎵</div>';
-   const m=document.createElement('div');m.className='meta';
-   m.innerHTML='<div class="title"></div><div class="sub">حمبولة ميوزك</div>';
-   m.querySelector('.title').textContent=it.title;r.appendChild(m);
-   const d=document.createElement('button');d.className='del';d.textContent='🗑';
-   d.onclick=()=>{send({action:'del',kind:mode=='fav'?'fav':'pl:'+name,index:i});items.splice(i,1);render();};
-   const p=document.createElement('button');p.className='play';p.textContent='▶';
-   p.onclick=()=>send({action:'play',kind:mode=='fav'?'fav':'pl:'+name,index:i});
-   r.appendChild(d);r.appendChild(p);el.appendChild(r);}
+  if(items.length){const h=document.createElement('div');h.className='group';h.textContent=name;el.appendChild(h);}
+  items.forEach((it,i)=>{any=true;
+   const d=document.createElement('button');d.className='icon';d.textContent='🗑';
+   d.onclick=async()=>{items.splice(i,1);renderLib();await act({action:'del',kind:mode=='fav'?'fav':'pl:'+name,index:i});};
+   el.appendChild(row(it.title,'',async()=>{
+     el.innerHTML='<div class="loading">بيبعت الأغنية في الشات 🎶</div>';
+     await act({action:'play',kind:mode=='fav'?'fav':'pl:'+name,index:i});
+     tg.close();},d));});
  }
- if(!any)el.innerHTML='<div class="empty">🎧<br><br>لسه فاضية، نزّل أغنية وضيفها هنا</div>';
+ if(!any)el.innerHTML='<div class="empty">🎧<br><br>لسه فاضية، دور على أغنية ونزلها</div>';
 }
-document.getElementById('tf').onclick=()=>{mode='fav';render()};
-document.getElementById('tp').onclick=()=>{mode='pl';render()};
-document.getElementById('q').oninput=render;
-render();
+async function search(){
+ const q=document.getElementById('q').value.trim();if(!q)return;
+ el.innerHTML='<div class="loading">الذكاء الاصطناعي بيفهم طلبك 🤖</div>';
+ const res=await act({action:'search',query:q});
+ el.innerHTML='';
+ if(res.error){el.innerHTML='<div class="empty">'+res.error+'</div>';return;}
+ if(res.type=='artist'){
+  const h=document.createElement('div');h.className='group';h.textContent='🎤 أغاني '+res.artist;el.appendChild(h);
+  res.songs.forEach(s=>{
+   const f=document.createElement('button');f.className='icon';f.textContent='❤️';
+   f.onclick=async()=>{f.textContent='✅';await act({action:'fav_add',id:s.id,title:s.title});loadLib();};
+   el.appendChild(row(s.title,s.duration,async()=>{
+     el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';
+     await act({action:'download',id:s.id});tg.close();},f));});
+ }else{
+  const s=res.songs[0];
+  const c=document.createElement('div');c.className='card';
+  c.innerHTML='<div class="title" style="font-size:19px"></div><div class="sub"></div>';
+  c.querySelector('.title').textContent='🎵 '+s.title;
+  c.querySelector('.sub').textContent='🎤 '+s.channel+' • ⏱ '+s.duration;
+  const b=document.createElement('button');b.className='big';b.textContent='⬇️ نزّل MP3';
+  b.onclick=async()=>{el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';await act({action:'download',id:s.id});tg.close();};
+  c.appendChild(b);el.appendChild(c);
+  res.songs.slice(1).forEach(s=>el.appendChild(row(s.title,s.channel+' • '+s.duration,async()=>{
+    el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';await act({action:'download',id:s.id});tg.close();})));
+ }
+}
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key=='Enter')search();});
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{mode=c.dataset.m;renderLib();});
+document.getElementById('nh').onclick=loadLib;
+document.getElementById('nl').onclick=loadLib;
+document.getElementById('ns').onclick=()=>document.getElementById('q').focus();
+loadLib();
 </script></body></html>
