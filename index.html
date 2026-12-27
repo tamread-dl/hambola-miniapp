@@ -32,6 +32,9 @@ h1{font-size:24px;margin:0 0 16px}
 <button class="chip" data-m="pl">البلاي ليست</button>
 </div>
 <div id="list"><div class="loading">بيحمّل مكتبتك...</div></div>
+<div id="player" style="display:none;position:fixed;bottom:76px;left:12px;right:12px;background:#282828;border-radius:14px;padding:12px">
+<div id="ptitle" style="font-weight:700;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+<audio id="audio" controls autoplay style="width:100%"></audio></div>
 <div class="nav">
 <button class="on" id="nh"><span>🏠</span>الرئيسية</button>
 <button id="ns"><span>🔍</span>بحث</button>
@@ -75,7 +78,7 @@ function renderLib(){
    el.appendChild(row(it.title,'',async()=>{
      el.innerHTML='<div class="loading">بيبعت الأغنية في الشات 🎶</div>';
      await act({action:'play',kind:mode=='fav'?'fav':'pl:'+name,index:i});
-     tg.close();},d));});
+     playInApp(res);},d));});
  }
  if(!any)el.innerHTML='<div class="empty">🎧<br><br>لسه فاضية، دور على أغنية ونزلها</div>';
 }
@@ -91,8 +94,9 @@ async function search(){
    const f=document.createElement('button');f.className='icon';f.textContent='❤️';
    f.onclick=async()=>{f.textContent='✅';await act({action:'fav_add',id:s.id,title:s.title});loadLib();};
    el.appendChild(row(s.title,s.duration,async()=>{
-     el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';
-     await act({action:'download',id:s.id});tg.close();},f));});
+     loading('بيجهز الأغنية 🎶');
+     const res=await act({action:'download',id:s.id});
+     playInApp(res,s.title);},f));});
  }else{
   const s=res.songs[0];
   const c=document.createElement('div');c.className='card';
@@ -100,10 +104,11 @@ async function search(){
   c.querySelector('.title').textContent='🎵 '+s.title;
   c.querySelector('.sub').textContent='🎤 '+s.channel+' • ⏱ '+s.duration;
   const b=document.createElement('button');b.className='big';b.textContent='⬇️ نزّل MP3';
-  b.onclick=async()=>{el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';await act({action:'download',id:s.id});tg.close();};
+  b.textContent='▶ شغّل الأغنية';
+  b.onclick=async()=>{loading('بيجهز الأغنية 🎶');const res=await act({action:'download',id:s.id});playInApp(res,s.title);};
   c.appendChild(b);el.appendChild(c);
   res.songs.slice(1).forEach(s=>el.appendChild(row(s.title,s.channel+' • '+s.duration,async()=>{
-    el.innerHTML='<div class="loading">بنزل وبحول MP3...</div>';await act({action:'download',id:s.id});tg.close();})));
+    loading('بيجهز الأغنية 🎶');const res=await act({action:'download',id:s.id});playInApp(res,s.title);})));
  }
 }
 document.getElementById('q').addEventListener('keydown',e=>{if(e.key=='Enter')search();});
@@ -111,5 +116,14 @@ document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{mode=c.dataset.m;re
 document.getElementById('nh').onclick=loadLib;
 document.getElementById('nl').onclick=loadLib;
 document.getElementById('ns').onclick=()=>document.getElementById('q').focus();
+function loading(t){el.innerHTML='<div class="loading">'+t+'</div>';}
+function playInApp(res,title){
+ if(res&&res.audio){
+  document.getElementById('player').style.display='block';
+  document.getElementById('ptitle').textContent='🎵 '+(title||res.title||'');
+  const a=document.getElementById('audio');a.src=res.audio;a.play();
+  loadLib();
+ }else{el.innerHTML='<div class="empty">معرفتش أشغلها، جرب تاني</div>';}
+}
 loadLib();
 </script></body></html>
