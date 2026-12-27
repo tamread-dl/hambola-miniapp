@@ -35,7 +35,7 @@ h1{font-size:24px;margin:0 0 16px}
 </div>
 <div id="list"><div class="loading"><div class="spin"></div></div></div>
 <div id="player" style="display:none;position:fixed;bottom:76px;left:12px;right:12px;background:#282828;border-radius:14px;padding:12px">
-<div id="ptitle" style="font-weight:700;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><div id="ptitle" style="flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div><button id="pfav" style="background:none;border:0;font-size:22px">🤍</button></div>
 <audio id="audio" controls autoplay style="width:100%"></audio></div>
 <div class="nav">
 <button class="on" id="nh"><span>🏠</span>الرئيسية</button>
@@ -119,7 +119,10 @@ document.getElementById('nh').onclick=loadLib;
 document.getElementById('nl').onclick=loadLib;
 document.getElementById('ns').onclick=()=>document.getElementById('q').focus();
 function loading(t){el.innerHTML='<div class="loading"><div class="spin"></div></div>';}
+let current=null;
 function playInApp(res,title){
+ current={id:(res.audio||'').split('/').pop(),title:title||res.title||''};
+ document.getElementById('pfav').textContent='🤍';
  if(res&&res.audio){
   document.getElementById('player').style.display='block';
   document.getElementById('ptitle').textContent='🎵 '+(title||res.title||'');
@@ -127,5 +130,10 @@ function playInApp(res,title){
   loadLib();
  }else{el.innerHTML='<div class="empty">معرفتش أشغلها، جرب تاني</div>';}
 }
+document.getElementById('pfav').onclick=async()=>{
+ if(!current)return;
+ document.getElementById('pfav').textContent='❤️';
+ await act({action:'fav_add',id:current.id,title:current.title});
+ loadLib();};
 loadLib();
 </script></body></html>
